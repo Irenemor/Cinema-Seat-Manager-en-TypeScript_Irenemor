@@ -115,7 +115,7 @@ function contarAsientos(sala: number[][]): number[] {
 }
 
 
-// 5. (Avanzado) Busca el primer par de asientos libres contiguos en horizontal (misma fila, columnas vecinas).
+// 5. (Avanzado) Busca asientos libres contiguos en horizontal (misma fila, columnas vecinas).
 // Recorre fila por fila, de izquierda a derecha.
 // Devuelve [[fila, col], [fila, col]] o null si no hay.
 
