@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Selecciona un asiento disponible y confirma tu reserva."
+    />
+    <title>Mapa de asientos | Cine</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      .seat {
+        aspect-ratio: 1;
+        min-width: 2rem;
+      }
+
+      .seat-free {
+        background: #ecfdf5;
+        border-color: #a7f3d0;
+        color: #047857;
+      }
+
+      .seat-free:hover {
+        background: #10b981;
+        border-color: #10b981;
+        color: white;
+        transform: translateY(-2px);
+      }
+
+      .seat-occupied {
+        background: #e5e7eb;
+        border-color: #e5e7eb;
+        color: #9ca3af;
+        cursor: not-allowed;
+      }
+
+      .seat:focus-visible {
+        outline: 3px solid #6366f1;
+        outline-offset: 3px;
+      }
+    </style>
+  </head>
+  <body class="min-h-screen bg-slate-950 text-slate-100">
+    <main class="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:py-16">
+      <header class="mb-9 text-center">
+        <p class="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-indigo-300">
+          Tu próxima función
+        </p>
+        <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">Elige tus asientos</h1>
+        <p class="mt-3 text-slate-400">
+          Selecciona un asiento libre para reservarlo.
+        </p>
+      </header>
+
+      <section
+        aria-label="Mapa de asientos del cine"
+        class="rounded-3xl border border-white/10 bg-slate-900 p-5 shadow-2xl sm:p-8"
+      >
+        <div class="mx-auto mb-10 max-w-2xl">
+          <div
+            class="h-2 rounded-full bg-gradient-to-r from-transparent via-indigo-300 to-transparent"
+            aria-hidden="true"
+          ></div>
+          <p class="mt-3 text-center text-xs font-medium uppercase tracking-[0.3em] text-slate-500">
+            Pantalla
+          </p>
+        </div>
+
+        <div class="mx-auto max-w-2xl overflow-x-auto pb-2">
+          <div id="seat-map" class="min-w-[34rem]"></div>
+        </div>
+
+        <div class="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-sm text-slate-300">
+          <span class="inline-flex items-center gap-2">
+            <span class="h-4 w-4 rounded border border-emerald-200 bg-emerald-50" aria-hidden="true"></span>
+            Disponible
+          </span>
+          <span class="inline-flex items-center gap-2">
+            <span class="h-4 w-4 rounded border border-gray-200 bg-gray-200" aria-hidden="true"></span>
+            Ocupado
+          </span>
+        </div>
+      </section>
+
+      <section
+        aria-label="Resumen de la sala"
+        class="mt-5 grid gap-4 sm:grid-cols-2"
+      >
+        <div class="rounded-2xl border border-white/10 bg-slate-900 p-5">
+          <p class="text-sm text-slate-400">Estado de la sala</p>
+          <p id="seat-count" class="mt-1 text-xl font-semibold">Cargando...</p>
+        </div>
+        <div
+          id="booking-message"
+          role="status"
+          aria-live="polite"
+          class="flex min-h-20 items-center rounded-2xl border border-white/10 bg-slate-900 p-5 text-sm text-slate-300"
+        >
+          Las filas y columnas se numeran desde 0, igual que en cine-4g.ts.
+        </div>
+      </section>
+    </main>
+
+    <script>
+      // Distribución inicial sincronizada con DISTRIBUCION_INICIAL en cine-4g.ts.
+      const sala = [
+        [0, 1, 0, 0, 1, 1, 0, 0, 1, 0],
+        [1, 0, 0, 1, 0, 0, 1, 1, 0, 1],
+        [0, 0, 1, 0, 1, 0, 0, 0, 1, 0],
+        [0, 1, 0, 0, 0, 1, 1, 0, 0, 1],
+        [1, 0, 0, 1, 1, 0, 0, 1, 0, 0],
+        [0, 0, 1, 0, 0, 1, 0, 0, 1, 1],
+        [0, 1, 0, 0, 1, 0, 1, 0, 0, 0],
+        [1, 0, 0, 1, 0, 0, 0, 1, 1, 0],
+      ];
+
+      const seatMap = document.getElementById("seat-map");
+      const seatCount = document.getElementById("seat-count");
+      const bookingMessage = document.getElementById("booking-message");
+
+      function actualizarResumen() {
+        let ocupados = 0;
+        sala.forEach((fila) => {
+          ocupados += fila.filter((asiento) => asiento === 1).length;
+        });
+        const disponibles = sala.length * sala[0].length - ocupados;
+        seatCount.textContent = `${ocupados} ocupados · ${disponibles} disponibles`;
+      }
+
+      function dibujarSala() {
+        seatMap.replaceChildren();
+
+        const grid = document.createElement("div");
+        grid.className = "grid items-center gap-2 sm:gap-3";
+        grid.style.gridTemplateColumns = `2.5rem repeat(${sala[0].length}, minmax(0, 1fr))`;
+
+        const esquina = document.createElement("span");
+        esquina.setAttribute("aria-hidden", "true");
+        grid.append(esquina);
+
+        sala[0].forEach((_, columna) => {
+          const etiqueta = document.createElement("span");
+          etiqueta.className = "text-center text-xs text-slate-500";
+          etiqueta.textContent = columna;
+          etiqueta.setAttribute("aria-label", `Columna ${columna}`);
+          grid.append(etiqueta);
+        });
+
+        sala.forEach((fila, numeroFila) => {
+          const etiquetaFila = document.createElement("span");
+          etiquetaFila.className = "text-center text-xs text-slate-500";
+          etiquetaFila.textContent = numeroFila;
+          etiquetaFila.setAttribute("aria-label", `Fila ${numeroFila}`);
+          grid.append(etiquetaFila);
+
+          fila.forEach((ocupado, columna) => {
+            const asiento = document.createElement("button");
+            asiento.type = "button";
+            asiento.className = `seat rounded-lg border text-xs font-semibold transition ${
+              ocupado ? "seat-occupied" : "seat-free"
+            }`;
+            asiento.textContent = `${columna}`;
+            asiento.setAttribute(
+              "aria-label",
+              `Fila ${numeroFila}, columna ${columna}: ${ocupado ? "ocupado" : "disponible"}`
+            );
+            asiento.disabled = ocupado === 1;
+
+            if (!ocupado) {
+              asiento.addEventListener("click", () => {
+                sala[numeroFila][columna] = 1;
+                asiento.disabled = true;
+                asiento.classList.remove("seat-free");
+                asiento.classList.add("seat-occupied");
+                asiento.setAttribute(
+                  "aria-label",
+                  `Fila ${numeroFila}, columna ${columna}: ocupado`
+                );
+                actualizarResumen();
+                bookingMessage.textContent = `Reserva confirmada: fila ${numeroFila}, columna ${columna}.`;
+                bookingMessage.className =
+                  "flex min-h-20 items-center rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-5 text-sm text-emerald-200";
+              });
+            }
+
+            grid.append(asiento);
+          });
+        });
+
+        seatMap.append(grid);
+        actualizarResumen();
+      }
+
+      dibujarSala();
+    </script>
+  </body>
+</html>
